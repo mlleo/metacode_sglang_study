@@ -1,0 +1,2 @@
+date,gpu,cloud,start,end,usd_per_hour,cost_usd,session,what
+2026-11-30,RTX 4090,secure,21:22,21:55,0.89,0.488,s01,"Setup + Lab + C1 + C2; billed 1975 seconds; start/end estimated KST"
