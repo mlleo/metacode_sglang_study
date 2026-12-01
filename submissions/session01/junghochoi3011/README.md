@@ -29,7 +29,7 @@ python3 -m sglang.launch_server --model-path Qwen/Qwen3-1.7B --host 127.0.0.1 --
 
 ---
 
-## Part A. KV cache 손계산
+## 2. Part A - KV cache 손계산
 
 사용한 식
 
@@ -98,7 +98,7 @@ kv heads가 8 → 32로 4배가 되니까 KV도 4배가 되고, 요청 하나가
 
 ---
 
-## Part B. Roofline 손계산
+## 3. Part B - Roofline 손계산
 
 가정: BF16 165 TFLOPS, 대역폭 1.0 TB/s, ridge = 165 FLOP/byte
 Qwen3-1.7B weight 3.44×10^9 B, KV/token 114,688 B
@@ -138,9 +138,9 @@ B-2에서는 weight만 생각했는데 실제로는 KV도 같이 읽어야 한�
 
 ---
 
-## Part C. 측정
+## 4. Part C - 측정
 
-### 2. 질문과 예측 (실행 전 작성)
+### C-1. 질문과 예측 (실행 전 작성)
 
 | 질문 | 예측 | 근거 |
 |---|---|---|
@@ -148,7 +148,7 @@ B-2에서는 weight만 생각했는데 실제로는 KV도 같이 읽어야 한�
 | batch 32에서도 차이가 그대로인가? | 2~4배로 줄어들 것 | 둘 다 batch 키우면 weight 공유 효과를 받으니까 |
 | 입력 128 → 2048일 때 TTFT | SGLang 15ms → 40ms 정도 | prefill은 입력 길이에 따라 늘어남. 실습 1 HF prefill이 30.8 → 54.1ms |
 
-### 3. 실험 설계
+### C-2. 실험 설계
 
 - 고정: RTX 4090 1장, Qwen3-1.7B BF16, 입력 512, 출력 64, 반복 3회, 같은 Pod
 - 바꾼 것: C1은 엔진(HF generate() / SGLang)이랑 batch(1, 8, 32), C2는 입력 길이(128, 512, 2048)
@@ -190,7 +190,7 @@ python3 common/plot.py results/s01_plots/s01_plot_input.csv \
   --out figures/s01_input_ttft.png
 ```
 
-### 4. 결과
+### C-3. 결과
 
 실습 1 HF 수동 decode (`results/s01_manual.csv`, 수업 Pod)
 
@@ -232,16 +232,16 @@ C2 입력 길이 → TTFT (`results/s01_ttft_vs_inlen.csv`) - 측정 후 작성
 
 ---
 
-## Part D. 해석
+## 5. Part D - 해석
 
-### 5-1. I expected / I changed / I measured / I found
+### D-1. I expected / I changed / I measured / I found
 
 - I expected: batch 1에서는 SGLang이 HF generate()보다 5배 정도 빠르고 batch 32에서는 2~4배 정도로 차이가 줄어들 거라고 생각했다.
 - I changed: 같은 Pod에서 엔진이랑 batch(1, 8, 32)만 바꾸고 입력 512, 출력 64, 3회 반복은 그대로 뒀다.
 - I measured: (측정 후 작성)
 - I found: (측정 후 작성)
 
-### 5-2. 빨랐던 엔진의 원인 가설 (측정 후 수정)
+### D-2. 빨랐던 엔진의 원인 가설 (측정 후 수정)
 
 1. CUDA graph - HF는 decode step마다 커널을 하나씩 launch하는데 SGLang은 graph로 한 번에 실행해서 CPU overhead가 없다. 실습 서버 로그에 `cuda graph: True`가 찍혀 있었고, HF step이 하한의 7.7배였던 거에 비해 SGLang ITL은 4.19ms였다.
 2. 커널 차이 - SGLang은 FlashInfer attention, sampling 커널을 써서 같은 연산도 더 빠를 수 있다.
@@ -251,7 +251,7 @@ C2 입력 길이 → TTFT (`results/s01_ttft_vs_inlen.csv`) - 측정 후 작성
 
 남은 교란: SGLang은 HTTP 왕복이랑 JSON 처리 시간까지 들어가 있고 HF는 없다. 이건 오히려 SGLang한테 불리한 조건이다. SGLang offline engine으로 재면 이 차이를 없앨 수 있을 것 같다.
 
-### 5-3. 그래프 2 - 입력이 길어지면
+### D-3. 그래프 2 - 입력이 길어지면
 
 HF prefill은 입력이 128 → 2048로 16배 늘었는데 30.8 → 54.1ms로 1.8배 정도밖에 안 늘었다. 입력이 짧을 때는 고정 overhead가 대부분인 것 같다. 128이랑 512는 순서가 뒤집혀 있는데(30.8 vs 27.0ms) 점이 3개밖에 없어서 이건 의미 있다고 보기 어렵다.
 SGLang TTFT: (측정 후 작성)
