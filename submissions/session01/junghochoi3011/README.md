@@ -83,8 +83,21 @@ Qwen3-1.7B는 `common/kvcalc.py`로도 돌려봤는데 112.0 KiB/token, 3.2 GiB�
 일단 15.27 GiB라서 24GB에 올라가긴 한다. 그런데 0.7 기준으로 KV pool이 1.5 GiB(약 11K token)밖에 안 남아서 4096 token 요청을 2개밖에 동시에 못 돌린다. batch를 키울 수가 없으니 처리량이 안 나오고 긴 요청이 몰리면 대기하거나 메모리가 부족할 것 같다.
 
 해결 방법은 두 가지 생각해봤다.
-1. 양자화. weight를 FP8로 하면 7.6 GiB 정도, INT4면 4 GiB 정도로 줄어서 KV pool이 9 GiB 넘게 생긴다. KV cache도 FP8로 저장하면 token당 72 KiB로 절반이 된다.
-2. mem_fraction_static을 올리거나 GPU를 더 쓰기. 0.9로 올리면 24 × 0.9 − 15.27 = 약 6.3 GiB라서 11개 정도 들어간다. 아니면 GPU 2장으로 tensor parallel을 해서 나눠 올리는 방법도 있다.
+1. 양자화. weight를 FP8이나 INT4로 줄이면 그만큼 KV pool이 늘어난다. KV cache도 FP8로 저장하면 token당 KV가 144 → 72 KiB로 절반이 된다.
+2. 메모리를 더 쓰기. mem_fraction_static을 0.9로 올리거나 GPU 2장으로 tensor parallel을 해서 weight를 나눠 올린다.
+
+각 방법을 썼을 때 4096 token 요청이 몇 개 들어가는지 계산해봤다. (INT4는 scale 같은 부가 데이터는 빼고 0.5 byte/param으로 근사)
+
+| 경우 | weights 식 | weights | KV pool 식 | KV pool | 요청 1개 | 요청 수 |
+|---|---|---:|---|---:|---:|---:|
+| 지금 (BF16, 0.7) | 8.2×10^9 × 2 | 15.27 GiB | 16.8 − 15.27 | 1.53 GiB | 0.5625 GiB | 1.53 / 0.5625 = 2.7 → 2개 |
+| 1. FP8 weight | 8.2×10^9 × 1 | 7.64 GiB | 16.8 − 7.64 | 9.16 GiB | 0.5625 GiB | 9.16 / 0.5625 = 16.3 → 16개 |
+| 1. INT4 weight | 8.2×10^9 × 0.5 | 3.82 GiB | 16.8 − 3.82 | 12.98 GiB | 0.5625 GiB | 12.98 / 0.5625 = 23.1 → 23개 |
+| 1. FP8 weight + FP8 KV | 8.2×10^9 × 1 | 7.64 GiB | 16.8 − 7.64 | 9.16 GiB | 4096 × 72 KiB = 0.2813 GiB | 9.16 / 0.2813 = 32.6 → 32개 |
+| 2. mem_fraction 0.9 | 8.2×10^9 × 2 | 15.27 GiB | 24 × 0.9 − 15.27 | 6.33 GiB | 0.5625 GiB | 6.33 / 0.5625 = 11.3 → 11개 |
+| 2. TP 2장 (0.7) | 15.27 / 2 (GPU당) | 7.64 GiB | (16.8 − 7.64) × 2 | 18.33 GiB | 0.5625 GiB | 18.33 / 0.5625 = 32.6 → 32개 |
+
+양자화가 GPU를 더 안 써도 되니까 제일 현실적인 것 같고, mem_fraction을 0.9까지 올리는 건 activation이나 CUDA graph 쓸 메모리가 부족해질 수 있어서 위험할 것 같다.
 
 ### A-3. Qwen3-8B가 MHA였다면 (kv heads = 32)
 
