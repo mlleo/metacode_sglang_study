@@ -19,11 +19,6 @@ model: Qwen/Qwen3-1.7B
 runpod_pod_id: 497mtlm6awb1lx
 ```
 
-RunPod Secure Cloud(EU-CZ-1), RTX 4090 1장, $0.90/hr, container disk 50GB, volume disk 없이 띄웠다.
-이미지는 `runpod/pytorch:2.2.0-cu1320-torch280-ubuntu2404`를 썼는데 가이드랑 다른 이미지라서 강사님께 여쭤봤고 CUDA 버전 충돌만 없으면 괜찮다고 하셨다. setup_pod.sh 돌리고 나서 torch 2.14.1+cu130, sglang 0.5.23으로 문제없이 설치됐다.
-
-과제용 Pod (`logs/env_assignment.txt`): 측정 후 추가
-
 서버 실행 명령
 
 ```bash
