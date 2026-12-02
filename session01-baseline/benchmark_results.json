@@ -1,0 +1,53 @@
+[
+  {
+    "experiment": "Experiment A",
+    "batch_size": 1,
+    "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "dtype": "float32",
+    "input_tokens_total": 137,
+    "input_tokens_per_req": 137,
+    "output_tokens_total": 64,
+    "output_tokens_per_req": 64.0,
+    "prefill_time_sec": 2.0132,
+    "decode_time_sec": 144.1227,
+    "total_latency_sec": 146.1359,
+    "avg_latency_per_req_sec": 146.1359,
+    "tokens_per_sec": 0.44,
+    "peak_gpu_mem_mb": 0.0,
+    "current_gpu_mem_mb": 0.0
+  },
+  {
+    "experiment": "Experiment B",
+    "batch_size": 4,
+    "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "dtype": "float32",
+    "input_tokens_total": 548,
+    "input_tokens_per_req": 137,
+    "output_tokens_total": 256,
+    "output_tokens_per_req": 64.0,
+    "prefill_time_sec": 7.1694,
+    "decode_time_sec": 545.2241,
+    "total_latency_sec": 552.3935,
+    "avg_latency_per_req_sec": 138.0984,
+    "tokens_per_sec": 0.46,
+    "peak_gpu_mem_mb": 0.0,
+    "current_gpu_mem_mb": 0.0
+  },
+  {
+    "experiment": "Experiment C",
+    "batch_size": 8,
+    "model_id": "Qwen/Qwen2.5-1.5B-Instruct",
+    "dtype": "float32",
+    "input_tokens_total": 1096,
+    "input_tokens_per_req": 137,
+    "output_tokens_total": 512,
+    "output_tokens_per_req": 64.0,
+    "prefill_time_sec": 13.7888,
+    "decode_time_sec": 1082.0069,
+    "total_latency_sec": 1095.7957,
+    "avg_latency_per_req_sec": 136.9745,
+    "tokens_per_sec": 0.47,
+    "peak_gpu_mem_mb": 0.0,
+    "current_gpu_mem_mb": 0.0
+  }
+]

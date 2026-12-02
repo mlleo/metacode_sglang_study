@@ -1,0 +1,4 @@
+experiment,batch_size,model_id,dtype,input_tokens_total,input_tokens_per_req,output_tokens_total,output_tokens_per_req,prefill_time_sec,decode_time_sec,total_latency_sec,avg_latency_per_req_sec,tokens_per_sec,peak_gpu_mem_mb,current_gpu_mem_mb
+Experiment A,1,Qwen/Qwen2.5-1.5B-Instruct,float32,137,137,64,64.0,2.0132,144.1227,146.1359,146.1359,0.44,0.0,0.0
+Experiment B,4,Qwen/Qwen2.5-1.5B-Instruct,float32,548,137,256,64.0,7.1694,545.2241,552.3935,138.0984,0.46,0.0,0.0
+Experiment C,8,Qwen/Qwen2.5-1.5B-Instruct,float32,1096,137,512,64.0,13.7888,1082.0069,1095.7957,136.9745,0.47,0.0,0.0
