@@ -169,35 +169,31 @@ HF는 prefill forward 시간만 잰 거고 SGLang은 HTTP 요청 보내고 첫 �
 
 ### D1. I expected / I changed / I measured / I found
 
-- **I expected**: batch 1에서 SGLang이 5배 정도 빠르고 batch가 커질수록 차이가 줄어들 거라고 생각했다
-- **I changed**: 입력 512, 출력 64는 고정하고 batch만 1, 8, 32로 바꿨다
-- **I measured**: SGLang이 모든 batch에서 빨랐다. HF `generate()` 구간 대비 SGLang HTTP batch makespan 기준 처리량이 batch 1에서 6.4배, 8에서 4.4배, 32에서 2.8배였다.
-- **I found**: 방향은 예측대로였지만 batch 1 차이는 예측(5배)보다 컸다. HF는 batch를 32배로 늘려도 makespan이 1.24배만 늘었고 SGLang은 2.8배 늘어서, batch가 커질수록 차이가 줄었다.
+- **I expected**: SGLang이 batch 1에서 5배 정도 빠르고, batch가 커질수록 차이가 줄어들 거라고 생각했다.
+- **I changed**: 입력 512, 출력 64는 그대로 두고 batch만 1, 8, 32로 바꿨다.
+- **I measured**: SGLang이 batch 1에서 6.4배, 8에서 4.4배, 32에서 2.8배 빨랐다 (HF는 `generate()` 구간, SGLang은 HTTP 포함).
+- **I found**: 예측한 방향은 맞았고 batch 1 차이는 예측보다 컸다. batch가 커지면 차이가 줄었다.
 
-### D2. 왜 그런 결과가 나왔는가
+### D2. 왜 SGLang이 빨랐나
 
 가설은 세 가지다.
 
-1. CUDA graph: SGLang은 decode step 전체를 CUDA graph로 한 번에 실행해서 커널을 하나씩 launch하는 비용이 없다.
-2. 최적화 커널: FlashInfer attention, fused 커널 등으로 GPU 작업 자체가 짧다.
-3. 스케줄링과 batching: padding 없이 요청을 묶고 prefill을 chunk로 나눠 GPU를 덜 놀린다.
+1. CUDA graph로 GPU 명령을 한 번에 보내서 준비 시간이 적다.
+2. 더 빠른 GPU 커널을 쓴다.
+3. 요청을 더 효율적으로 묶어서 처리한다.
 
-오늘 데이터로는 (1)이 제일 그럴듯하다. HF manual decode step은 batch 1 → 32에서 27.5 → 30.2 ms로 거의 그대로였다. 실제 GPU 일이 32배 늘었는데 시간이 안 변했다는 건 step 시간 대부분이 GPU 연산이 아니라 고정 오버헤드라는 뜻이다. SGLang ITL은 batch 1에서 4.31 ms로 이론 하한 3.41 ms의 1.26배까지 내려왔고, 서버 로그의 decode batch 줄(#running-req 1, 8, 32)이 모두 `cuda graph: True`였다. batch가 커질수록 배율이 줄어든 것도 같은 설명이 된다. batch가 커지면 HF의 고정 오버헤드가 여러 요청에 나눠지고, SGLang은 ITL이 4.3 → 7.0 ms로 실제 일만큼 늘어난다. 다만 CUDA graph를 끈 서버(`--disable-cuda-graph`)와 비교하지 않아서 (2)와 (3)의 몫은 분리하지 못했다.
+(1)이 제일 그럴듯하다. HF는 batch를 1에서 32로 늘려도 토큰 하나 만드는 시간이 27.5 → 30.2 ms로 거의 그대로였다. 실제 계산보다 매번 드는 준비 시간이 대부분이라는 뜻이다. SGLang은 4.3 ms로 이론 하한(3.4 ms)에 가까웠고, 서버 로그에도 `cuda graph: True`가 찍혀 있었다. batch가 커지면 HF의 준비 시간이 여러 요청에 나눠지니까 차이도 줄어든다.
 
-makespan도 이걸로 대충 맞는다. SGLang batch 1은 TTFT 20.4 ms + 63 × 4.31 ms ≈ 292 ms로 측정값 0.293 s와 같다. HF batch 1은 28.6 + 63 × 27.5 ≈ 1.76 s라 `generate()` 1.88 s와 비슷하다.
+남은 교란: SGLang 쪽에만 HTTP 시간이 들어간다. 이건 SGLang에 불리한 쪽이라 실제 차이는 더 클 수 있다.
 
-남은 교란: SGLang 쪽에는 HTTP 왕복, 토크나이즈, detokenize가 들어가고 HF 쪽에는 없다. 이건 SGLang을 불리하게 만드는 쪽이라 실제 엔진 차이는 6.4배보다 클 수 있다. 두 스크립트의 warm-up 방식도 다르다.
+### D3. 입력이 길어지면
 
-### D3. 입력 길이가 길어지면
-
-입력 128 → 2048에서 SGLang TTFT p50은 16.0 → 55.9 ms로 3.5배 늘었고, ITL은 4.28 → 4.42 ms로 거의 그대로였다. 길이는 prefill에만 영향을 주고 decode step에는 거의 영향이 없다. 예측(15 → 40 ms)보다 2048에서 더 컸다. HF prefill은 128과 512의 순서가 뒤집혔는데(31.4 > 28.9 ms), 실습 때도 그랬다. 짧은 입력에서는 HF prefill도 decode step(약 28 ms)과 비슷한 고정 오버헤드가 대부분이라 길이 차이가 안 보이는 걸로 생각한다. 2048에서 두 선이 56 ms 근처로 만나는 것도 점 하나라서 의미를 두기 어렵다. 그리고 128의 TTFT p95가 102.9 ms로 튀었는데, 3개 중 첫 요청 하나가 느렸던 것 같다. 다음엔 길이마다 10번 이상 반복해서 중앙값과 분산을 보고 1K, 4K, 8K도 넣어볼 것이다.
+SGLang TTFT는 입력 128 → 2048에서 16 → 56 ms로 늘었고, 토큰 사이 간격(ITL)은 4.3 ms 정도로 그대로였다. 입력 길이는 첫 토큰까지의 시간에만 영향을 준다. HF는 128과 512의 순서가 뒤집혔는데 점이 3개뿐이라 의미를 두지 않았다. 다음엔 길이마다 10번 이상 반복하고 4K, 8K도 넣어볼 것이다.
 
 ## 6. 한계
-- 배치 전체 시간만 재서 prefill과 decode 중 어디서 차이가 났는지는 makespan 분해로 추정만 했다.
-- CUDA graph, 커널, 스케줄링 효과를 따로 떼서 측정하지 않았다.
-- 반복이 3번뿐이고, C2는 요청 3개라 p95는 사실상 최댓값이다.
-- SGLang CSV의 peak_mem_gib가 비어 있어서 두 엔진의 메모리는 비교하지 못했다.
-- RTX 4090 + Qwen3-1.7B 한 조합의 결과다.
+- HF와 SGLang의 측정 범위가 다르다 (SGLang만 HTTP 포함).
+- CUDA graph, 커널, 스케줄링 효과를 따로 떼서 재지 않았다.
+- 반복이 3번뿐이고 RTX 4090 + Qwen3-1.7B 한 조합의 결과다.
 
 ## 7. GPU 사용 기록
 
