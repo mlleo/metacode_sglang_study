@@ -1,18 +1,20 @@
 # Session 01 과제 — 최정호 / junghochoi3011
 
 ## 0. 한 줄 요약
-> (측정 후 작성)
+> RTX 4090 + Qwen3-1.7B, 입력 512 / 출력 64에서 SGLang 처리량이 HF `generate()`보다 batch 1에서 6.4배, batch 32에서 2.8배 높았다 (HF는 `generate()` 구간, SGLang은 HTTP 포함 batch makespan 기준).
 
 ## 1. 실험 환경
 
 ```text
-date: 2026-11-30T12:24:56+00:00
+date: 2026-12-02T00:22:18+00:00
 NVIDIA GeForce RTX 4090, 24564 MiB, 595.112.07
 sglang 0.5.23
 torch 2.14.1+cu130 cuda 13.0
 model: Qwen/Qwen3-1.7B
-runpod_pod_id: 497mtlm6awb1lx
+runpod_pod_id: dfgq7yxqz7tlxn
 ```
+
+과제 측정은 전부 이 Pod 하나에서 했다. 수업 실습 Pod 환경은 [env_lab.txt](logs/env_lab.txt)에 있다.
 
 서버 실행 명령:
 
@@ -126,32 +128,41 @@ ridge = 165 TFLOPS ÷ 1.0 TB/s = 165 FLOP/byte. linear만 보면 AI ≈ batch라
 
 #### C1. HF generate() vs SGLang
 
-| batch | HF (tokens/s) | SGLang (tokens/s) | SGLang / HF |
-|---:|---:|---:|---:|
-| 1 | | | |
-| 8 | | | |
-| 32 | | | |
+| batch | HF (tokens/s) | SGLang (tokens/s) | HF makespan (s) | SGLang makespan (s) | SGLang / HF |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 34.0 | 218.5 | 1.882 | 0.293 | 6.4배 |
+| 8 | 264.7 | 1166.0 | 1.934 | 0.439 | 4.4배 |
+| 32 | 879.2 | 2480.8 | 2.329 | 0.826 | 2.8배 |
 
 ![batch 크기별 HF와 SGLang 처리량](figures/s01_engines.png)
 
-입력 512, 출력 64. HF는 `generate()` 구간만, SGLang은 요청 보내고 마지막 HTTP 응답 받을 때까지 쟀다. makespan은 batch 전체가 끝나는 시간이라 요청 하나의 E2E와는 다르다.
+입력 512, 출력 64, 3회 반복. tokens/s = batch × 64 ÷ makespan이다. HF는 `generate()` 구간만, SGLang은 요청 보내고 마지막 HTTP 응답 받을 때까지 쟀다. makespan은 batch 전체가 끝나는 시간이라 요청 하나의 E2E와는 다르다. SGLang 쪽은 9개 행 모두 completion_tokens=64 검사를 통과했다.
+
+같이 본 값:
+
+| batch | HF manual decode step p50 (ms) | SGLang ITL p50 (ms) | SGLang TTFT p50 (ms) |
+|---:|---:|---:|---:|
+| 1 | 27.5 | 4.31 | 20.4 |
+| 8 | 28.0 | 5.29 | 74.6 |
+| 32 | 30.2 | 7.04 | 194.1 |
 
 #### C2. 입력 길이별 응답 시작 시간
 
-| 입력 토큰 수 | HF prefill (ms) | SGLang TTFT (ms) |
-|---:|---:|---:|
-| 128 | | |
-| 512 | | |
-| 2,048 | | |
+| 입력 토큰 수 | HF prefill (ms) | SGLang TTFT p50 (ms) | SGLang TTFT p95 (ms) | SGLang ITL p50 (ms) |
+|---:|---:|---:|---:|---:|
+| 128 | 31.4 | 16.0 | 102.9 | 4.28 |
+| 512 | 28.9 | 20.8 | 21.9 | 4.33 |
+| 2,048 | 56.1 | 55.9 | 56.6 | 4.42 |
 
 ![입력 길이별 prefill과 TTFT](figures/s01_input_ttft.png)
 
-HF는 prefill forward 시간만 잰 거고 SGLang은 HTTP 요청 보내고 첫 토큰 받을 때까지라 둘이 같은 걸 잰 건 아니다.
+HF는 prefill forward 시간만 잰 거고 SGLang은 HTTP 요청 보내고 첫 토큰 받을 때까지라 둘이 같은 걸 잰 건 아니다. 길이마다 요청 3개, concurrency 1, 출력 8, `--flush`라 cache hit은 0이었다.
 
 #### 원본 파일
 
 - [s01_manual.csv](results/s01_manual.csv), [s01_hf.csv](results/s01_hf.csv), [s01_sglang.csv](results/s01_sglang.csv), [s01_ttft_vs_inlen.csv](results/s01_ttft_vs_inlen.csv)
 - [s01_compare_log_summary.txt](results/s01_compare_log_summary.txt), [server_s01_compare.log](logs/server_s01_compare.log), [env.txt](logs/env.txt)
+- 수업 실습 때 서버 로그 (Part A의 121,149토큰 근거): [server_baseline.log](logs/server_baseline.log)
 - 그래프 입력: [s01_plot_batch.csv](results/s01_plots/s01_plot_batch.csv), [s01_plot_input.csv](results/s01_plots/s01_plot_input.csv)
 
 ## 5. 해석 — Part D
@@ -160,19 +171,33 @@ HF는 prefill forward 시간만 잰 거고 SGLang은 HTTP 요청 보내고 첫 �
 
 - **I expected**: batch 1에서 SGLang이 5배 정도 빠르고 batch가 커질수록 차이가 줄어들 거라고 생각했다
 - **I changed**: 입력 512, 출력 64는 고정하고 batch만 1, 8, 32로 바꿨다
-- **I measured**: (측정 후 작성)
-- **I found**: (측정 후 작성)
+- **I measured**: SGLang이 모든 batch에서 빨랐다. HF `generate()` 구간 대비 SGLang HTTP batch makespan 기준 처리량이 batch 1에서 6.4배, 8에서 4.4배, 32에서 2.8배였다.
+- **I found**: 방향은 예측대로였지만 batch 1 차이는 예측(5배)보다 컸다. HF는 batch를 32배로 늘려도 makespan이 1.24배만 늘었고 SGLang은 2.8배 늘어서, batch가 커질수록 차이가 줄었다.
 
 ### D2. 왜 그런 결과가 나왔는가
 
-가설은 세 가지다. (1) SGLang은 CUDA graph로 decode step을 한 번에 실행해서 커널 launch 비용이 없다. (2) FlashInfer 같은 최적화 커널을 쓴다. (3) padding 없이 batching한다. 실습 서버 로그에 `cuda graph: True`가 있었고 HF step이 이론 하한의 7.7배였던 걸 보면 (1)이 제일 클 것 같다. 남은 교란은 SGLang 쪽에 HTTP 시간이 들어간다는 것이다.
+가설은 세 가지다.
+
+1. CUDA graph: SGLang은 decode step 전체를 CUDA graph로 한 번에 실행해서 커널을 하나씩 launch하는 비용이 없다.
+2. 최적화 커널: FlashInfer attention, fused 커널 등으로 GPU 작업 자체가 짧다.
+3. 스케줄링과 batching: padding 없이 요청을 묶고 prefill을 chunk로 나눠 GPU를 덜 놀린다.
+
+오늘 데이터로는 (1)이 제일 그럴듯하다. HF manual decode step은 batch 1 → 32에서 27.5 → 30.2 ms로 거의 그대로였다. 실제 GPU 일이 32배 늘었는데 시간이 안 변했다는 건 step 시간 대부분이 GPU 연산이 아니라 고정 오버헤드라는 뜻이다. SGLang ITL은 batch 1에서 4.31 ms로 이론 하한 3.41 ms의 1.26배까지 내려왔고, 서버 로그의 decode batch 줄(#running-req 1, 8, 32)이 모두 `cuda graph: True`였다. batch가 커질수록 배율이 줄어든 것도 같은 설명이 된다. batch가 커지면 HF의 고정 오버헤드가 여러 요청에 나눠지고, SGLang은 ITL이 4.3 → 7.0 ms로 실제 일만큼 늘어난다. 다만 CUDA graph를 끈 서버(`--disable-cuda-graph`)와 비교하지 않아서 (2)와 (3)의 몫은 분리하지 못했다.
+
+makespan도 이걸로 대충 맞는다. SGLang batch 1은 TTFT 20.4 ms + 63 × 4.31 ms ≈ 292 ms로 측정값 0.293 s와 같다. HF batch 1은 28.6 + 63 × 27.5 ≈ 1.76 s라 `generate()` 1.88 s와 비슷하다.
+
+남은 교란: SGLang 쪽에는 HTTP 왕복, 토크나이즈, detokenize가 들어가고 HF 쪽에는 없다. 이건 SGLang을 불리하게 만드는 쪽이라 실제 엔진 차이는 6.4배보다 클 수 있다. 두 스크립트의 warm-up 방식도 다르다.
 
 ### D3. 입력 길이가 길어지면
 
-(측정 후 작성). 점이 3개뿐이라 다음엔 같은 길이를 5번 이상 반복하고 4K, 8K도 넣어볼 것이다.
+입력 128 → 2048에서 SGLang TTFT p50은 16.0 → 55.9 ms로 3.5배 늘었고, ITL은 4.28 → 4.42 ms로 거의 그대로였다. 길이는 prefill에만 영향을 주고 decode step에는 거의 영향이 없다. 예측(15 → 40 ms)보다 2048에서 더 컸다. HF prefill은 128과 512의 순서가 뒤집혔는데(31.4 > 28.9 ms), 실습 때도 그랬다. 짧은 입력에서는 HF prefill도 decode step(약 28 ms)과 비슷한 고정 오버헤드가 대부분이라 길이 차이가 안 보이는 걸로 생각한다. 2048에서 두 선이 56 ms 근처로 만나는 것도 점 하나라서 의미를 두기 어렵다. 그리고 128의 TTFT p95가 102.9 ms로 튀었는데, 3개 중 첫 요청 하나가 느렸던 것 같다. 다음엔 길이마다 10번 이상 반복해서 중앙값과 분산을 보고 1K, 4K, 8K도 넣어볼 것이다.
 
 ## 6. 한계
-- 이 실험으로 말할 수 없는 것: 배치 전체 시간만 재서 prefill과 decode 중 어디서 차이가 났는지는 알 수 없다. 반복도 3번뿐이다.
+- 배치 전체 시간만 재서 prefill과 decode 중 어디서 차이가 났는지는 makespan 분해로 추정만 했다.
+- CUDA graph, 커널, 스케줄링 효과를 따로 떼서 측정하지 않았다.
+- 반복이 3번뿐이고, C2는 요청 3개라 p95는 사실상 최댓값이다.
+- SGLang CSV의 peak_mem_gib가 비어 있어서 두 엔진의 메모리는 비교하지 못했다.
+- RTX 4090 + Qwen3-1.7B 한 조합의 결과다.
 
 ## 7. GPU 사용 기록
 
