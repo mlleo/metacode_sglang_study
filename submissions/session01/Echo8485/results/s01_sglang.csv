@@ -1,0 +1,4 @@
+engine,batch,in_len,out_len,batch_makespan_s,output_tok_per_s,peak_mem_gib,ttft_ms_p50,itl_ms_p50
+sglang,1,512,64,0.292,218.8,,20.56,4.309
+sglang,8,512,64,0.439,1166.2,,90.19,5.271
+sglang,32,512,64,0.819,2500.1,,210.68,7.021

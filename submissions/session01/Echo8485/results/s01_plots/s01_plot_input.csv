@@ -1,0 +1,7 @@
+input_len,ms,scope
+128,28.56,HF prefill forward only
+512,30.24,HF prefill forward only
+2048,56.4,HF prefill forward only
+128,16.0778,SGLang client TTFT (HTTP included)
+512,19.6004,SGLang client TTFT (HTTP included)
+2048,55.7268,SGLang client TTFT (HTTP included)
