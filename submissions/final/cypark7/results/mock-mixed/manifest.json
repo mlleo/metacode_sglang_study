@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "created_utc": "2026-12-20T05:51:26.126708+00:00",
+  "mode": "mock",
+  "track": "mixed",
+  "profiles": [
+    "pilot"
+  ],
+  "seeds": [
+    11
+  ],
+  "config_names": [
+    "baseline"
+  ],
+  "settings": {
+    "baseline": [
+      "--revision",
+      "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+      "--cuda-graph-max-bs-decode",
+      "32",
+      "--chunked-prefill-size",
+      "1024"
+    ]
+  },
+  "order": "grouped",
+  "python": "3.12.10",
+  "command": [
+    "run.py",
+    "mixed",
+    "--profiles",
+    "pilot",
+    "--mock-url",
+    "http://127.0.0.1:30000",
+    "--out",
+    "results/final/mock-mixed"
+  ],
+  "commit": "87f0498a649560e212b700409e53e77df152d64f"
+}

@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "created_utc": "2026-12-22T02:43:57.075514+00:00",
+  "mode": "gpu",
+  "track": "mixed",
+  "profiles": [
+    "standard"
+  ],
+  "seeds": [
+    11
+  ],
+  "config_names": [
+    "baseline",
+    "mixed_chunk",
+    "mixed_512"
+  ],
+  "settings": {
+    "baseline": [
+      "--revision",
+      "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+      "--cuda-graph-max-bs-decode",
+      "32",
+      "--chunked-prefill-size",
+      "1024"
+    ],
+    "mixed_chunk": [
+      "--revision",
+      "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+      "--cuda-graph-max-bs-decode",
+      "32",
+      "--chunked-prefill-size",
+      "1024",
+      "--enable-mixed-chunk"
+    ],
+    "mixed_512": [
+      "--revision",
+      "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+      "--cuda-graph-max-bs-decode",
+      "32",
+      "--chunked-prefill-size",
+      "512",
+      "--enable-mixed-chunk"
+    ]
+  },
+  "order": "grouped",
+  "python": "3.12.3",
+  "command": [
+    "run.py",
+    "mixed",
+    "--config-file",
+    "results/final/my_configs.json",
+    "--configs",
+    "baseline,mixed_chunk,mixed_512",
+    "--profiles",
+    "standard",
+    "--seeds",
+    "11",
+    "--out",
+    "results/final/mixed-screen"
+  ],
+  "commit": "87f0498a649560e212b700409e53e77df152d64f",
+  "gpu": [
+    "NVIDIA GeForce RTX 4090, 24564 MiB, 595.112.13"
+  ],
+  "model": "Qwen/Qwen3-1.7B",
+  "model_revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+  "cuda_visible_devices": null,
+  "sglang": "0.5.23",
+  "torch": "2.14.1"
+}

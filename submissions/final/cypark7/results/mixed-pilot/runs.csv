@@ -1,0 +1,2 @@
+config,profile,seed,workload_sha256,expected_requests,completed,output_tok_per_s,wall_s,ttft_ms_p95,chat_itl_ms_p99,chat_gap_ms_max,document_ttft_ms_mean,min_chats_overlapping,chat_requests,document_requests,log,log_start_byte,log_end_byte,output_mismatch_count,output_comparisons,output_match_percent
+baseline,pilot,11,3a3d44c08b431ef533c5d44f872bc0359542d3fb575bbc638e09d229bd71dce4,5,5,328.03764461124825,0.512136343983002,157.0360560901463,154.52018538489938,154.63747701141983,25.28672805055976,4,4,1,logs/01_baseline/server_project.log,32825,33866,0,5,100.0

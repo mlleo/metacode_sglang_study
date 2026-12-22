@@ -1,0 +1,5 @@
+profile,config,baseline,objective,objective_mean,delta_mean,ci95_low,ci95_high,seed_deltas,output_mismatch_count,output_comparisons,output_match_percent,status,violations
+standard,baseline,baseline,document_ttft_ms_mean,560.145580675453,0.0,0.0,0.0,22:0;33:0;44:0,0,51,100.0,fail,s22 chat_gap_ms_max=532.699>200; s33 chat_gap_ms_max=533.068>200; s44 chat_gap_ms_max=532.790>200
+standard,mixed_512,baseline,document_ttft_ms_mean,800.7022476522252,240.55666697677225,231.5486256333798,249.5647083201647,22:241.761;33:243.427;44:236.482,12,51,76.47058823529412,fail,s22 chat_itl_ms_p99=31.529>20; s33 chat_itl_ms_p99=31.111>20; s44 chat_itl_ms_p99=31.221>20
+stress,baseline,baseline,document_ttft_ms_mean,846.9570690067485,0.0,0.0,0.0,22:0;33:0;44:0,0,54,100.0,fail,s22 chat_gap_ms_max=1073.619>200; s33 chat_gap_ms_max=1074.996>200; s44 chat_gap_ms_max=1074.983>200
+stress,mixed_512,baseline,document_ttft_ms_mean,1251.5370619560902,404.5799929493417,370.128144180109,439.0318417185744,22:408.794;33:415.852;44:389.094,13,54,75.92592592592592,fail,s22 chat_itl_ms_p99=33.563>20; s33 chat_itl_ms_p99=33.758>20; s44 chat_itl_ms_p99=33.499>20
